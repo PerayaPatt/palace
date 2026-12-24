@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palace Rotunda</title>
+<meta name="claude:search" content="Interactive 3D web page of a domed rotunda beside a lagoon, built in Blender after the Palace of Fine Arts in San Francisco. Drag to look around, switch between lagoon, aerial and walking views, stroll under the dome, and slide the time of day from dawn to night. Full-screen sky and water with a green control bar. A 3D model viewer and virtual walkthrough.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Forum&display=swap">
+<style>
+/* Colors: lagoon green for the bar, plaster for text, column red for the active button */
+:root { --lagoon: #14393b; --plaster: #f8e8cb; --column: #a8432b; --ink: #1d2f3a; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; overflow: hidden; background: #cfe0e4; color: var(--ink); font: 500 17px/1.4 "Alegreya Sans", "Gill Sans", sans-serif; }
+#stage { position: relative; flex: 1; min-height: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+
+#title { position: absolute; z-index: 1; left: clamp(16px, 4vw, 48px); right: 16px; top: clamp(14px, 4vh, 40px); pointer-events: none; transition: opacity .6s, color .6s; }
+#title.away { opacity: 0; }
+.dark-sky #title { color: var(--plaster); }
+h1 { margin: 0; font: 400 clamp(38px, 5.4vw, 56px)/1.05 Forum, "Trajan Pro", Georgia, serif; }
+#title p { margin: 6px 0 0; max-width: 34ch; }
+#status { position: absolute; z-index: 1; left: clamp(16px, 4vw, 48px); bottom: 0; margin: 0; padding: 7px 18px 3px; border-radius: 3px 3px 0 0; background: var(--lagoon); color: var(--plaster); pointer-events: none; }
+</style>
+</head>
+<body>
+<main id="stage">
+  <header id="title">
+    <h1>Palace Rotunda</h1>
+    <p>Built in Blender after the Palace of Fine Arts, San Francisco</p>
+  </header>
+  <p id="status" role="status">Loading the model</p>
+
+  <style>
+  #stick { position: absolute; z-index: 1; left: 24px; bottom: 60px; width: 116px; height: 116px; border-radius: 50%; border: 2px solid var(--plaster); background: rgb(20 57 59 / .45); touch-action: none; }
+  #stick::after { content: ""; position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: var(--plaster); transform: translate(calc(var(--x, 0) * 34px), calc(var(--y, 0) * 34px)); }
+  [hidden] { display: none !important; }
+  </style>
+  <div id="stick" hidden aria-hidden="true"></div>
+</main>
+
+<style>
+footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px clamp(20px, 4vw, 56px); padding: 12px clamp(16px, 4vw, 48px); background: var(--lagoon); color: var(--plaster); }
+#views { display: flex; gap: 4px; flex: 0 1 auto; }
+button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 3px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+button:hover { background: rgb(248 232 203 / .14); }
+button[aria-pressed=true] { background: var(--column); }
+:focus-visible { outline: 3px solid var(--plaster); outline-offset: 2px; }
+#sky { display: flex; align-items: center; gap: 16px; flex: 1 1 300px; }
+#clock { flex: none; width: 5.2em; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* The slider track shows the sky you will get at each hour */
+#hour { flex: 1; height: 44px; margin: 0; appearance: none; -webkit-appearance: none; background: none; cursor: pointer; }
+#hour::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: var(--track); }
+#hour::-moz-range-track { height: 14px; border-radius: 7px; background: var(--track); }
+#hour::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -7px; border-radius: 50%; border: 4px solid var(--lagoon); background: var(--plaster); }
+#hour::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; border: 4px solid var(--lagoon); background: var(--plaster); }
+@media (max-width: 560px) { #views { flex: 1 1 100%; } #views button { flex: 1; padding: 0 8px; } }
+</style>
+<footer>
+  <div id="views" role="group" aria-label="View">
+    <button data-view="lagoon" aria-pressed="true">Lagoon</button>
+    <button data-view="above" aria-pressed="false">Above</button>
+    <button data-view="walk" aria-pressed="false">Walk inside</button>
+  </div>
+  <div id="sky">
+    <label id="clock" for="hour">8:00 am</label>
+    <input id="hour" type="range" min="5" max="22" step="0.05" value="8" aria-label="Time of day">
+  </div>
+</footer>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
