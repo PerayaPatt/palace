@@ -188,7 +188,7 @@ function farShore(material) {
   for (let r = 1500; r > 134.8; r /= 1.1) point(r, -31 + 5 * Math.sin(r / 38) + r / 90);
   const land = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(outline)).rotateX(-Math.PI / 2), material.clone());
   land.material.vertexColors = false;
-  land.position.y = -0.07;
+  land.position.y = -0.055;                 // 5 mm above the lawn: its dark side edge would show as a thin line
   land.receiveShadow = true;
   return land;
 }
@@ -293,10 +293,10 @@ function frame(now) {
   if (flight) fly(dt);
   else if (view === 'walk') walk(dt);
   else {
-    // Stay 2 m above the ground, or above the colonnade when the camera is beside or behind the rotunda and close to it.
+    // Stay 2 m above the ground, or above the colonnade and trees when the camera is beside or behind the rotunda and close to it.
     const { smoothstep } = THREE.MathUtils, distance = orbit.getDistance();
     const overColonnade = smoothstep(Math.abs(orbit.getAzimuthalAngle()), 0.7, 1.1) * (1 - smoothstep(distance, 122, 134));
-    orbit.maxPolarAngle = Math.acos((2 + 26 * overColonnade - orbit.target.y) / distance);
+    orbit.maxPolarAngle = Math.acos((2 + 31 * overColonnade - orbit.target.y) / distance);
     orbit.update();
   }
   if (!lessMotion) water.material.uniforms.time.value += dt * 0.5;
