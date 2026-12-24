@@ -39,7 +39,7 @@ const sun = new THREE.DirectionalLight();   // also used as the moon
 sun.castShadow = true;
 sun.shadow.mapSize.setScalar(isTouch ? 2048 : 4096);
 sun.shadow.normalBias = 0.12;
-Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 1, far: 400 });
+Object.assign(sun.shadow.camera, { left: -118, right: 118, top: 118, bottom: -118, near: 1, far: 400 });
 const ambient = new THREE.HemisphereLight();
 const hallLamp = new THREE.PointLight('#ffd3a0', 0, 60);
 hallLamp.position.set(0, 9, 0);
@@ -176,19 +176,19 @@ async function loadModel() {
   showView('lagoon', true);
 }
 
-// The Blender lawn stops 80 m from the center.  This continues it to the horizon and leaves the lagoon open in front.
+// The Blender lawn stops 135 m from the center.  This continues it to the horizon and leaves the lagoon open in front.
 function farShore(material) {
   const outline = [], point = (r, degrees) => {
     const a = THREE.MathUtils.degToRad(degrees);
     outline.push(new THREE.Vector2(r * Math.cos(a), r * Math.sin(a)));
   };
-  for (let a = -31; a <= 211; a += 4) point(79.8, a);
-  for (let r = 79.8; r < 1500; r *= 1.1) point(r, 211 + 5 * Math.sin(r / 45) - r / 90);
+  for (let a = -31; a <= 211; a += 4) point(134.8, a);
+  for (let r = 134.8; r < 1500; r *= 1.1) point(r, 211 + 5 * Math.sin(r / 45) - r / 90);
   for (let a = 200; a >= -20; a -= 10) point(1500, a);
-  for (let r = 1500; r > 79.8; r /= 1.1) point(r, -31 + 5 * Math.sin(r / 38) + r / 90);
+  for (let r = 1500; r > 134.8; r /= 1.1) point(r, -31 + 5 * Math.sin(r / 38) + r / 90);
   const land = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(outline)).rotateX(-Math.PI / 2), material.clone());
   land.material.vertexColors = false;
-  land.position.y = -0.1;
+  land.position.y = -0.07;
   land.receiveShadow = true;
   return land;
 }
@@ -200,8 +200,8 @@ Object.assign(orbit, { enableDamping: true, enablePan: false, minDistance: 48, m
 orbit.addEventListener('start', () => title.classList.add('away'));
 
 const VIEWS = {
-  lagoon: { from: [22, 5, 118], to: [0, 21, 0], hint: 'Drag to look around, scroll to zoom' },
-  above:  { from: [78, 78, 92], to: [0, 12, 0], hint: 'Drag to look around, scroll to zoom' },
+  lagoon: { from: [26, 5, 134], to: [0, 21, 0], hint: 'Drag to look around, scroll to zoom' },
+  above:  { from: [42, 98, 170], to: [0, 6, 0], hint: 'Drag to look around, scroll to zoom' },
   walk:   { from: [0, 1.7, 40], to: [0, 9, 0],  hint: 'W A S D or arrow keys to walk, drag to look' },
 };
 const TOUCH_HINT = { lagoon: 'Drag to look around, pinch to zoom', above: 'Drag to look around, pinch to zoom', walk: 'Use the pad to walk, drag to look' };
@@ -293,7 +293,10 @@ function frame(now) {
   if (flight) fly(dt);
   else if (view === 'walk') walk(dt);
   else {
-    orbit.maxPolarAngle = Math.acos((2 - orbit.target.y) / orbit.getDistance());   // stay 2 m above the ground
+    // Stay 2 m above the ground, or above the colonnade when the camera is beside or behind the rotunda and close to it.
+    const { smoothstep } = THREE.MathUtils, distance = orbit.getDistance();
+    const overColonnade = smoothstep(Math.abs(orbit.getAzimuthalAngle()), 0.7, 1.1) * (1 - smoothstep(distance, 122, 134));
+    orbit.maxPolarAngle = Math.acos((2 + 26 * overColonnade - orbit.target.y) / distance);
     orbit.update();
   }
   if (!lessMotion) water.material.uniforms.time.value += dt * 0.5;
