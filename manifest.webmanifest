@@ -1,0 +1,16 @@
+{
+  "name": "Palace Rotunda",
+  "short_name": "Palace",
+  "description": "Walk around a domed rotunda beside a lagoon, built in Blender after the Palace of Fine Arts in San Francisco",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14393b",
+  "theme_color": "#14393b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-round-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
