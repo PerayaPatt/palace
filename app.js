@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Water } from 'three/addons/objects/Water.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const $ = id => document.getElementById(id);
 const stage = $('stage'), status = $('status'), slider = $('hour'), stick = $('stick'), title = $('title');
@@ -161,8 +162,9 @@ async function loadModel() {
   const file = await new THREE.FileLoader().setResponseType('json').loadAsync('palace.json', e => {
     status.textContent = `Loading the model, ${(e.loaded / 1e6).toFixed(1)} MB`;
   });
-  const bytes = Uint8Array.from(atob(file.glb), c => c.charCodeAt(0));
-  const gltf = await new GLTFLoader().parseAsync(bytes.buffer, '');
+  // New browsers turn the text into bytes at once. Older ones need the slow way, about a second.
+  const bytes = Uint8Array.fromBase64?.(file.glb) ?? Uint8Array.from(atob(file.glb), c => c.charCodeAt(0));
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer, '');
   gltf.scene.traverse(part => {
     if (!part.isMesh) return;
     part.castShadow = part.receiveShadow = true;
@@ -202,9 +204,9 @@ orbit.addEventListener('start', () => title.classList.add('away'));
 const VIEWS = {
   lagoon: { from: [26, 5, 134], to: [0, 21, 0], hint: 'Drag to look around, scroll to zoom' },
   above:  { from: [42, 98, 170], to: [0, 6, 0], hint: 'Drag to look around, scroll to zoom' },
-  walk:   { from: [0, 1.7, 40], to: [0, 9, 0],  hint: 'W A S D or arrow keys to walk, drag to look' },
+  walk:   { from: [0, 1.7, 40], to: [0, 9, 0],  hint: 'W A S D or arrow keys to walk, drag to look, scroll to zoom' },
 };
-const TOUCH_HINT = { lagoon: 'Drag to look around, pinch to zoom', above: 'Drag to look around, pinch to zoom', walk: 'Use the pad to walk, drag to look' };
+const TOUCH_HINT = { lagoon: 'Drag to look around, pinch to zoom', above: 'Drag to look around, pinch to zoom', walk: 'Use the pad to walk, drag to look, pinch to zoom' };
 let view = 'lagoon', flight = null;
 
 function showView(name, jump = lessMotion) {
@@ -217,7 +219,7 @@ function showView(name, jump = lessMotion) {
   flight = { start: camera.position.clone(), end, look: orbit.target.clone(), target, t: jump ? 1 : 0 };
   orbit.enabled = false;
   camera.near = name === 'walk' ? 0.2 : 4;               // a far near-plane keeps thin floor layers from flickering
-  camera.updateProjectionMatrix();
+  setZoom(1);
   title.classList.toggle('away', name !== 'lagoon');
   stick.hidden = name !== 'walk' || !isTouch;
   status.textContent = isTouch ? TOUCH_HINT[name] : hint;
@@ -247,17 +249,35 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys.delete(KEY[e.code]));
 addEventListener('blur', () => keys.clear());
 
-let looking = null;
+function setZoom(zoom) {                    // works like binoculars: the visitor stays in place
+  camera.zoom = THREE.MathUtils.clamp(zoom, 0.6, 4);
+  camera.updateProjectionMatrix();
+}
+renderer.domElement.addEventListener('wheel', e => {
+  if (view !== 'walk' || flight) return;
+  e.preventDefault();
+  setZoom(camera.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));     // ctrlKey = pinch on a touchpad
+}, { passive: false });
+
+const pointers = new Map();                 // the mouse, or the fingers on the picture: one looks around, two zoom
 renderer.domElement.addEventListener('pointerdown', e => {
-  if (view === 'walk') { looking = e; renderer.domElement.setPointerCapture(e.pointerId); }
+  if (view === 'walk') { pointers.set(e.pointerId, e); renderer.domElement.setPointerCapture(e.pointerId); }
 });
 renderer.domElement.addEventListener('pointermove', e => {
-  if (!looking || flight || e.pointerId !== looking.pointerId) return;
-  camera.rotation.y += (e.clientX - looking.clientX) * 0.004;
-  camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x + (e.clientY - looking.clientY) * 0.004, -1.2, 1.5);
-  looking = e;
+  const last = pointers.get(e.pointerId);
+  if (!last || flight) return;
+  if (pointers.size > 1) {
+    const other = [...pointers.values()].find(p => p !== last);
+    const gap = p => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY) || 1;
+    setZoom(camera.zoom * gap(e) / gap(last));
+  } else {
+    const turn = 0.004 / camera.zoom;       // turn slower when zoomed in
+    camera.rotation.y += (e.clientX - last.clientX) * turn;
+    camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x + (e.clientY - last.clientY) * turn, -1.2, 1.5);
+  }
+  pointers.set(e.pointerId, e);
 });
-for (const type of ['pointerup', 'pointercancel']) renderer.domElement.addEventListener(type, () => { looking = null; });
+for (const type of ['pointerup', 'pointercancel']) renderer.domElement.addEventListener(type, e => pointers.delete(e.pointerId));
 
 function movePad(e) {
   const box = stick.getBoundingClientRect();
@@ -278,7 +298,7 @@ stick.addEventListener('lostpointercapture', () => setPad(0, 0));
 function walk(dt) {
   const side = pad.x + keys.has('right') - keys.has('left');
   const ahead = -pad.y + keys.has('up') - keys.has('down');
-  const speed = 7 * dt, yaw = camera.rotation.y, { x, z } = camera.position;
+  const speed = 12 * dt, yaw = camera.rotation.y, { x, z } = camera.position;
   const nx = x + (side * Math.cos(yaw) - ahead * Math.sin(yaw)) * speed;
   const nz = z - (side * Math.sin(yaw) + ahead * Math.cos(yaw)) * speed;
   if (free(nx, z)) camera.position.x = nx;  // test each direction alone, so you slide along walls
@@ -291,7 +311,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - (frame.last ?? now)) / 1000);
   frame.last = now;
   if (flight) fly(dt);
-  else if (view === 'walk') walk(dt);
+  else if (view === 'walk') { walk(dt / 2); walk(dt / 2); }     // two short steps, so slow computers can't jump over thin walls
   else {
     // Stay 2 m above the ground, or above the colonnade and trees when the camera is beside or behind the rotunda and close to it.
     const { smoothstep } = THREE.MathUtils, distance = orbit.getDistance();
