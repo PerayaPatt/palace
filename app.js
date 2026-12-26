@@ -265,17 +265,19 @@ renderer.domElement.addEventListener('pointerdown', e => {
 });
 renderer.domElement.addEventListener('pointermove', e => {
   const last = pointers.get(e.pointerId);
-  if (!last || flight) return;
+  if (!last) return;
+  pointers.set(e.pointerId, e);
+  if (flight) return;
   if (pointers.size > 1) {
-    const other = [...pointers.values()].find(p => p !== last);
+    const other = [...pointers.values()].find(p => p !== e);
     const gap = p => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY) || 1;
     setZoom(camera.zoom * gap(e) / gap(last));
   } else {
-    const turn = 0.004 / camera.zoom;       // turn slower when zoomed in
-    camera.rotation.y += (e.clientX - last.clientX) * turn;
-    camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x + (e.clientY - last.clientY) * turn, -1.2, 1.5);
+    // Like in games, drag right to look right. Fingers turn faster than the mouse; both turn slower when zoomed in.
+    const turn = (e.pointerType === 'touch' ? 0.007 : 0.004) / camera.zoom;
+    camera.rotation.y -= (e.clientX - last.clientX) * turn;
+    camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - (e.clientY - last.clientY) * turn, -1.2, 1.5);
   }
-  pointers.set(e.pointerId, e);
 });
 for (const type of ['pointerup', 'pointercancel']) renderer.domElement.addEventListener(type, e => pointers.delete(e.pointerId));
 
