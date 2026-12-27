@@ -173,7 +173,7 @@ async function loadModel() {
     if (/^(Pilaster|Inner_|Floor|Small_|Paths|Walks|Plaza|Urn_Post)/.test(part.name)) part.layers.set(1);
   });
   const grass = gltf.scene.getObjectByName('Lawn').material;
-  grass.color.multiplyScalar(0.72);         // daylight here is stronger than in Blender
+  grass.color.multiplyScalar(1.0);          // 1 = as in Blender, lower = darker
   scene.add(gltf.scene, farShore(grass));
   renderer.shadowMap.needsUpdate = true;
   drawMap();
