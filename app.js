@@ -9,7 +9,7 @@ import { Water } from 'three/addons/objects/Water.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const $ = id => document.getElementById(id);
-const stage = $('stage'), status = $('status'), slider = $('hour'), stick = $('stick'), title = $('title');
+const stage = $('stage'), status = $('status'), slider = $('hour'), stick = $('stick'), title = $('title'), map = $('map');
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -25,6 +25,7 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog('white', 150, 900);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.3, 3000);
 camera.layers.enable(1);                    // layer 1 = things the water does not need to reflect
+camera.rotation.order = 'YXZ';              // turn first, then look up or down
 
 function resize() {
   const { clientWidth: w, clientHeight: h } = stage;
@@ -175,6 +176,7 @@ async function loadModel() {
   grass.color.multiplyScalar(0.72);         // daylight here is stronger than in Blender
   scene.add(gltf.scene, farShore(grass));
   renderer.shadowMap.needsUpdate = true;
+  drawMap();
   showView('lagoon', true);
 }
 
@@ -222,6 +224,7 @@ function showView(name, jump = lessMotion) {
   setZoom(1);
   title.classList.toggle('away', name !== 'lagoon');
   stick.hidden = name !== 'walk' || !isTouch;
+  map.hidden = name !== 'walk';
   status.textContent = isTouch ? TOUCH_HINT[name] : hint;
   for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.view === name);
 }
@@ -235,7 +238,6 @@ function fly(dt) {                          // move smoothly from the old view t
   if (flight.t < 1) return;
   flight = null;
   orbit.enabled = view !== 'walk';
-  camera.rotation.reorder('YXZ');           // turn first, then look up or down
 }
 
 // ============ 6. WALKING ============
@@ -307,6 +309,37 @@ function walk(dt) {
   if (free(camera.position.x, nz)) camera.position.z = nz;
 }
 
+// The map is a pair of pictures of the model from straight above, taken once: the hall with its floor, and on top of it
+// the building with its dome. They reach 48 m past the places where visitors can walk, so the round frame is always full.
+const MAP = { left: -168, right: 168, back: -168, front: 120 };
+const mapPictures = map.firstElementChild, [hallPicture, domePicture] = mapPictures.children;
+function drawMap() {
+  const eye = new THREE.OrthographicCamera(MAP.left, MAP.right, -MAP.back, -MAP.front, 0, 80);
+  const { width, height } = domePicture, ratio = renderer.getPixelRatio();
+  eye.rotation.x = -Math.PI / 2;
+  eye.layers.enable(1);
+  water.visible = false;
+  renderer.setClearColor('#5b93a8');        // plain blue instead of the moving water
+  renderer.setSize(width / ratio, height / ratio, false);
+  sun.intensity = hallLamp.intensity = 0;   // even light without shadows, the same at every hour
+  ambient.intensity = 4;
+  ambient.color.set('#fff6e6');
+  ambient.groundColor.set('#d2c8b0');
+  for (const [picture, top] of [[hallPicture, 23], [domePicture, 60]]) {    // parts higher than the eye are left out
+    eye.position.y = top;
+    renderer.render(scene, eye);
+    picture.getContext('2d').drawImage(renderer.domElement, 0, 0, width, height);
+  }
+  water.visible = true;
+  setHour(+slider.value);
+  resize();
+}
+function moveMap() {                        // the visitor stays in the middle, and up is always straight ahead
+  const { x, z } = camera.position;         // 1 meter = 2 pixels
+  mapPictures.style.transform = `rotate(${camera.rotation.y}rad) translate(${(MAP.left - x) * 2}px, ${(MAP.back - z) * 2}px)`;
+  domePicture.style.opacity = Math.hypot(x, z) < 21 ? 0 : 1;               // under the dome: show the floor of the hall
+}
+
 // ============ 7. START ============
 let average = 0;
 function frame(now) {
@@ -321,6 +354,7 @@ function frame(now) {
     orbit.maxPolarAngle = Math.acos((2 + 31 * overColonnade - orbit.target.y) / distance);
     orbit.update();
   }
+  if (view === 'walk') moveMap();
   if (!lessMotion) water.material.uniforms.time.value += dt * 0.5;
   renderer.render(scene, camera);
 

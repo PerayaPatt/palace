@@ -40,9 +40,18 @@ h1 { margin: 0; font: 400 clamp(38px, 5.4vw, 56px)/1.05 Forum, "Trajan Pro", Geo
   <style>
   #stick { position: absolute; z-index: 1; left: 24px; bottom: 60px; width: 116px; height: 116px; border-radius: 50%; border: 2px solid var(--plaster); background: rgb(20 57 59 / .45); touch-action: none; }
   #stick::after { content: ""; position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: var(--plaster); transform: translate(calc(var(--x, 0) * 34px), calc(var(--y, 0) * 34px)); }
+  /* The map in walk mode: 2 pixels per meter. app.js moves the pictures; the arrow stays in the middle. */
+  #map { position: absolute; z-index: 1; right: 16px; top: 16px; width: clamp(140px, 16vw, 190px); aspect-ratio: 1; overflow: hidden; border: 2px solid var(--plaster); border-radius: 50%; background: #5b93a8; pointer-events: none; }
+  #map div { position: absolute; left: 50%; top: 50%; width: 672px; height: 576px; transform-origin: 0 0; }
+  #map canvas { transition: opacity .4s; }
+  #map svg { position: absolute; left: 50%; top: 50%; width: 24px; margin: -12px; fill: var(--column); stroke: #fff; stroke-width: 2.2; stroke-linejoin: round; }
   [hidden] { display: none !important; }
   </style>
   <div id="stick" hidden aria-hidden="true"></div>
+  <div id="map" hidden aria-hidden="true">
+    <div><canvas width="1344" height="1152"></canvas><canvas width="1344" height="1152"></canvas></div>
+    <svg viewBox="-12 -12 24 24"><path d="M0-10 7.5 8 0 4-7.5 8z"/></svg>
+  </div>
 </main>
 
 <style>
